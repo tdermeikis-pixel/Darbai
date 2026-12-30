@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Darbų Apskaita</title>
+    
+    <!-- iOS PWA Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Darbų Apskaita">
+    <meta name="theme-color" content="#f8fafc">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    },
+                    colors: {
+                        iosBg: '#f2f2f7',
+                        iosCard: '#ffffff',
+                        iosBlue: '#007aff',
+                        iosGreen: '#34c759',
+                        iosOrange: '#ff9500',
+                        iosRed: '#ff3b30',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #f2f2f7;
+            color: #1c1c1e;
+            -webkit-tap-highlight-color: transparent;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(env(safe-area-inset-bottom) + 84px);
+        }
+        /* Hide scrollbars for horizontal filter chips */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Smooth modal animation */
+        .modal-enter {
+            animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0.6; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-anim {
+            animation: fadeInDown 0.25s ease-out;
+        }
+        @keyframes fadeInDown {
+            from { transform: translate(-50%, -20px); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .pb-safe {
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen select-none">
+
+    <!-- Toast Notification Container -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden">
+        <div id="toastContent" class="toast-anim bg-slate-900/95 backdrop-blur text-white px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-2.5 max-w-[90vw]">
+            <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="toastMessage">Veiksmas atliktas</span>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="max-w-lg mx-auto px-4 pt-4">
+
+        <!-- Header -->
+        <header class="flex items-center justify-between mb-4">
+            <div>
+                <h1 id="pageTitle" class="text-2xl font-extrabold tracking-tight text-slate-900">Darbų Apskaita</h1>
+                <p id="pageSubtitle" class="text-xs font-medium text-slate-500 mt-0.5">Patogus laiko ir pajamų valdymas</p>
+            </div>
+            <button onclick="openModal()" class="bg-blue-600 hover:bg-blue-700 active:scale-95 transition text-white font-semibold text-sm px-4 py-2.5 rounded-full shadow-sm flex items-center gap-2">
+                <i class="fa-solid fa-plus"></i>
+                <span>Pridėti</span>
+            </button>
+        </header>
+
+        <!-- VIEW 1: DARBAI (Main Dashboard & List) -->
+        <main id="viewJobs" class="space-y-4">
+            
+            <!-- Period Filter Pills -->
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                <button data-period="all" class="period-btn whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold transition bg-slate-900 text-white shadow-sm">
+                    Visi darbai
+                </button>
+                <button data-period="thisMonth" class="period-btn whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold transition bg-white text-slate-600 border border-slate-200/80">
+                    Šį mėnesį
+                </button>
+                <button data-period="lastMonth" class="period-btn whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold transition bg-white text-slate-600 border border-slate-200/80">
+                    Praėjusį mėnesį
+                </button>
+                <button data-period="thisWeek" class="period-btn whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold transition bg-white text-slate-600 border border-slate-200/80">
+                    Šią savaitę
+                </button>
+            </div>
+
+            <!-- Summary Card -->
+            <section class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/60">
+                <div class="grid grid-cols-2 gap-4 pb-4 border-b border-slate-100">
+                    <div>
+                        <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                            <i class="fa-regular fa-clock text-blue-500"></i>
+                            Iš viso valandų
+                        </div>
+                        <div id="summaryHours" class="text-2xl font-extrabold text-slate-900">0.00 <span class="text-sm font-semibold text-slate-400">val.</span></div>
+                        <div id="summaryHoursExact" class="text-[11px] font-medium text-slate-400 mt-0.5">0 val. 0 min</div>
+                    </div>
+                    <div class="border-l border-slate-100 pl-4">
+                        <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                            <i class="fa-solid fa-euro-sign text-emerald-500"></i>
+                            Iš viso suma
+                        </div>
+                        <div id="summaryMoney" class="text-2xl font-extrabold text-emerald-600">0.00 €</div>
+                        <div id="summaryCount" class="text-[11px] font-medium text-slate-400 mt-0.5">0 darbų įrašų</div>
+                    </div>
+                </div>
+                
+                <!-- Paid vs Unpaid Breakdown -->
+                <div class="grid grid-cols-2 gap-3 pt-3.5">
+                    <div class="bg-emerald-50/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
+                        <div>
+                            <div class="text-[11px] font-semibold text-emerald-700/80">Apmokėta</div>
+                            <div id="summaryPaid" class="text-sm font-bold text-emerald-700">0.00 €</div>
+                        </div>
+                        <i class="fa-solid fa-circle-check text-emerald-500 text-lg"></i>
+                    </div>
+                    <div class="bg-amber-50/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
+                        <div>
+                            <div class="text-[11px] font-semibold text-amber-700/80">Neapmokėta</div>
+                            <div id="summaryUnpaid" class="text-sm font-bold text-amber-700">0.00 €</div>
+                        </div>
+                        <i class="fa-solid fa-clock text-amber-500 text-lg"></i>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Search & Status Filter -->
+            <div class="flex gap-2 items-center">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input id="searchInput" type="text" placeholder="Ieškoti objekto ar adreso..." 
+                        class="w-full bg-white border border-slate-200/80 rounded-2xl pl-9 pr-4 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition">
+                </div>
+                <select id="statusFilter" class="bg-white border border-slate-200/80 rounded-2xl px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+                    <option value="all">Visi</option>
+                    <option value="unpaid">Neapmokėti</option>
+                    <option value="paid">Apmokėti</option>
+                </select>
+            </div>
+
+            <!-- Work Entries List -->
+            <section id="entriesList" class="space-y-3 pb-4">
+                <!-- Entries will be rendered here -->
+            </section>
+        </main>
+
+        <!-- VIEW 2: NUSTATYMAI (Settings & Export) -->
+        <main id="viewSettings" class="hidden space-y-4 pb-6">
+            
+            <!-- Default Hourly Rate Card -->
+            <section class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/60">
+                <h2 class="text-base font-bold text-slate-900 mb-1 flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-blue-600"></i>
+                    Numatytasis įkainis
+                </h2>
+                <p class="text-xs text-slate-500 mb-4">Šis įkainis bus automatiškai įrašomas pridedant naują darbą.</p>
+                
+                <div class="flex gap-2">
+                    <div class="relative flex-1">
+                        <input id="defaultRateInput" type="number" step="0.5" min="0" inputmode="decimal"
+                            class="w-full bg-slate-50 border border-slate-200 rounded-2xl pl-4 pr-14 py-3 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">€/val.</span>
+                    </div>
+                    <button onclick="saveDefaultRate()" class="bg-blue-600 hover:bg-blue-700 active:scale-95 transition text-white font-semibold px-5 rounded-2xl text-sm shadow-sm">
+                        Išsaugoti
+                    </button>
+                </div>
+            </section>
+
+            <!-- Export & Share Card -->
+            <section class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/60 space-y-3">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900 mb-1 flex items-center gap-2">
+                        <i class="fa-solid fa-file-export text-emerald-600"></i>
+                        Eksportas ir ataskaitos
+                    </h2>
+                    <p class="text-xs text-slate-500">Atsisiųskite visus duomenis į Excel (CSV) arba nukopijuokite suvestinę sąskaitai / žinutei klientui.</p>
+                </div>
+
+                <button onclick="exportToCSV()" class="w-full bg-emerald-50 hover:bg-emerald-100 active:scale-[0.99] transition text-emerald-700 font-semibold py-3.5 px-4 rounded-2xl flex items-center justify-between border border-emerald-200/60">
+                    <span class="flex items-center gap-3">
+                        <i class="fa-solid fa-file-csv text-xl"></i>
+                        <span>Eksportuoti į Excel (CSV)</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-xs opacity-60"></i>
+                </button>
+
+                <button onclick="copyTextSummary()" class="w-full bg-blue-50 hover:bg-blue-100 active:scale-[0.99] transition text-blue-700 font-semibold py-3.5 px-4 rounded-2xl flex items-center justify-between border border-blue-200/60">
+                    <span class="flex items-center gap-3">
+                        <i class="fa-regular fa-copy text-xl"></i>
+                        <span>Kopijuoti tekstinę suvestinę</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-xs opacity-60"></i>
+                </button>
+            </section>
+
+            <!-- iPhone Tip Card -->
+            <section class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/60">
+                <h2 class="text-sm font-bold text-slate-900 mb-2 flex items-center gap-2">
+                    <i class="fa-brands fa-apple text-slate-800 text-lg"></i>
+                    Kaip įsikelti į iPhone pagrindinį ekraną?
+                </h2>
+                <ol class="text-xs text-slate-600 space-y-1.5 list-decimal list-inside leading-relaxed">
+                    <li>Atidarykite šį puslapį per <b>Chrome</b> arba <b>Safari</b> naršyklę.</li>
+                    <li>Paspauskite bendrinimo mygtuką <i class="fa-solid fa-arrow-up-from-bracket text-blue-600 mx-0.5"></i> (Chrome – viršuje dešinėje, šalia adreso juostos).</li>
+                    <li>Pasirinkite <b>„Pridėti prie pagrindinio ekrano“</b> (Add to Home Screen).</li>
+                </ol>
+            </section>
+
+            <!-- Danger Zone -->
+            <section class="bg-white rounded-3xl p-5 shadow-sm border border-red-100">
+                <h2 class="text-sm font-bold text-red-600 mb-2">Duomenų valymas</h2>
+                <p class="text-xs text-slate-500 mb-3">Visi duomenys saugomi tik šiame įrenginyje. Ištrynus jų atkurti nebus galima.</p>
+                <button onclick="openClearConfirm()" class="w-full bg-red-50 hover:bg-red-100 active:scale-[0.99] transition text-red-600 font-semibold py-3 rounded-2xl text-sm border border-red-200/70 flex items-center justify-center gap-2">
+                    <i class="fa-regular fa-trash-can"></i>
+                    Ištrinti visus darbų įrašus
+                </button>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Bottom Tab Bar (iOS style) -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-lg border-t border-slate-200/80 z-40 pb-safe">
+        <div class="max-w-lg mx-auto grid grid-cols-3 h-16 items-center">
+            <button onclick="switchTab('jobs')" id="tabJobs" class="flex flex-col items-center justify-center gap-1 text-blue-600 transition">
+                <i class="fa-solid fa-briefcase text-lg"></i>
+                <span class="text-[11px] font-semibold">Darbai</span>
+            </button>
+            
+            <button onclick="openModal()" class="flex flex-col items-center justify-center -mt-4">
+                <div class="w-12 h-12 rounded-full bg-blue-600 text-white shadow-lg shadow-blue-600/30 flex items-center justify-center active:scale-95 transition">
+                    <i class="fa-solid fa-plus text-xl"></i>
+                </div>
+                <span class="text-[10px] font-semibold text-slate-500 mt-1">Naujas</span>
+            </button>
+
+            <button onclick="switchTab('settings')" id="tabSettings" class="flex flex-col items-center justify-center gap-1 text-slate-400 transition">
+                <i class="fa-solid fa-gear text-lg"></i>
+                <span class="text-[11px] font-semibold">Nustatymai</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Add / Edit Work Entry Modal -->
+    <div id="entryModal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/45 backdrop-blur-sm" onclick="closeModal()"></div>
+        <div class="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-white rounded-t-3xl shadow-2xl modal-enter max-h-[92vh] flex flex-col">
+            
+            <!-- Modal Handle & Header -->
+            <div class="px-5 pt-3 pb-3 border-b border-slate-100 shrink-0">
+                <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3"></div>
+                <div class="flex items-center justify-between">
+                    <h3 id="modalTitle" class="text-lg font-extrabold text-slate-900">Pridėti darbą</h3>
+                    <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center active:scale-95 transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Form Content -->
+            <form id="entryForm" onsubmit="saveEntry(event)" class="p-5 overflow-y-auto space-y-4 pb-8">
+                <input type="hidden" id="entryId">
+
+                <!-- Object & Address -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Objekto pavadinimas *</label>
+                    <input id="inputObject" type="text" required placeholder="pvz., Būsto remontas"
+                        class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Adresas</label>
+                    <input id="inputAddress" type="text" placeholder="pvz., Gedimino pr. 12, Vilnius"
+                        class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+                </div>
+
+                <!-- Date & Time -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Data *</label>
+                    <input id="inputDate" type="date" required
+                        class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Laiko pradžia *</label>
+                        <input id="inputStart" type="time" required oninput="recalculatePreview()"
+                            class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Laiko pabaiga *</label>
+                        <input id="inputEnd" type="time" required oninput="recalculatePreview()"
+                            class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+                    </div>
+                </div>
+
+                <!-- Rate & Manual Bonus/Override -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Įkainis (€/val.)</label>
+                        <input id="inputRate" type="number" step="0.5" min="0" inputmode="decimal" oninput="recalculatePreview()"
+                            class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Priedas / korekcija (€)</label>
+                        <input id="inputBonus" type="number" step="0.5" inputmode="decimal" placeholder="0.00" oninput="recalculatePreview()"
+                            class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+                    </div>
+                </div>
+
+                <!-- Live Calculation Preview Box -->
+                <div class="bg-gradient-to-br from-blue-50 to-emerald-50 border border-blue-100 rounded-2xl p-4 flex items-center justify-between">
+                    <div>
+                        <div class="text-[11px] font-semibold text-slate-500 uppercase">Trukmė</div>
+                        <div id="previewDuration" class="text-base font-extrabold text-slate-900">0.00 val.</div>
+                        <div id="previewDurationExact" class="text-[11px] font-medium text-slate-500">0 val. 0 min</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[11px] font-semibold text-slate-500 uppercase">Suma</div>
+                        <div id="previewTotal" class="text-2xl font-extrabold text-emerald-600">0.00 €</div>
+                    </div>
+                </div>
+
+                <!-- Notes -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Pastabos (nebūtina)</label>
+                    <textarea id="inputNotes" rows="2" placeholder="Atlikti darbai, medžiagos ar kitos detalės..."
+                        class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 resize-none"></textarea>
+                </div>
+
+                <!-- Status Toggle -->
+                <div class="flex items-center justify-between bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-3">
+                    <div>
+                        <div class="text-sm font-bold text-slate-800">Apmokėjimo būsena</div>
+                        <div id="statusToggleLabel" class="text-xs text-amber-600 font-medium">Neapmokėta</div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="inputPaid" class="sr-only peer" onchange="updateStatusToggleLabel()">
+                        <div class="w-12 h-7 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-500"></div>
+                    </label>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="pt-2 flex gap-2">
+                    <button type="button" onclick="closeModal()" class="w-1/3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3.5 rounded-2xl text-sm transition">
+                        Atšaukti
+                    </button>
+                    <button type="submit" class="w-2/3 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold py-3.5 rounded-2xl text-sm shadow-md shadow-blue-600/20 transition">
+                        Išsaugoti įrašą
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal (No alert/confirm) -->
+    <div id="confirmModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4">
+        <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closeConfirmModal()"></div>
+        <div class="relative bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-3 text-xl">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h4 id="confirmTitle" class="text-base font-extrabold text-slate-900 mb-1">Ar tikrai norite ištrinti?</h4>
+            <p id="confirmMessage" class="text-xs text-slate-500 mb-5 leading-relaxed">Šio veiksmo atšaukti nebus galima.</p>
+            <div class="flex gap-2">
+                <button onclick="closeConfirmModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-2xl text-sm transition">Atšaukti</button>
+                <button id="confirmActionBtn" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 rounded-2xl text-sm transition">Ištrinti</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Storage keys
+        const STORAGE_KEYS = {
+            ENTRIES: 'darbu_apskaita_entries_v1',
+            SETTINGS: 'darbu_apskaita_settings_v1'
+        };
+
+        // App state
+        let entries = [];
+        let settings = { defaultRate: 25 };
+        let activePeriod = 'all';
+        let confirmCallback = null;
+
+        // Realistic Lithuanian sample data for first load
+        function getSampleEntries() {
+            const today = new Date();
+            const yesterday = new Date(today);
+            yesterday.setDate(today.getDate() - 1);
+            const threeDaysAgo = new Date(today);
+            threeDaysAgo.setDate(today.getDate() - 3);
+
+            const fmt = (d) => d.toISOString().split('T')[0];
+
+            return [
+                {
+                    id: 'sample-1',
+                    date: fmt(today),
+                    start: '08:00',
+                    end: '14:30',
+                    rate: 25,
+                    bonus: 0,
+                    object: 'Būsto remontas',
+                    address: 'Žalgirio g. 88, Vilnius',
+                    notes: 'Sienų glaistymas ir paruošimas dažymui.',
+                    paid: false
+                },
+                {
+                    id: 'sample-2',
+                    date: fmt(yesterday),
+                    start: '09:00',
+                    end: '13:00',
+                    rate: 30,
+                    bonus: 15,
+                    object: 'Santechnikos darbai',
+                    address: 'Savanorių pr. 142, Kaunas',
+                    notes: 'Maišytuvo keitimas ir vamzdžio patikra. Priedas už detales.',
+                    paid: true
+                },
+                {
+                    id: 'sample-3',
+                    date: fmt(threeDaysAgo),
+                    start: '10:00',
+                    end: '17:00',
+                    rate: 25,
+                    bonus: 0,
+                    object: 'Elektros instaliacija',
+                    address: 'Taikos pr. 45, Klaipėda',
+                    notes: 'Rozečių ir jungiklių montavimas virtuvėje.',
+                    paid: true
+                }
+            ];
+        }
+
+        // Load data from localStorage
+        function loadData() {
+            try {
+                const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+                if (savedSettings) {
+                    settings = JSON.parse(savedSettings);
+                }
+
+                const savedEntries = localStorage.getItem(STORAGE_KEYS.ENTRIES);
+                if (savedEntries) {
+                    entries = JSON.parse(savedEntries);
+                } else {
+                    entries = getSampleEntries();
+                    saveEntriesToStorage();
+                }
+            } catch (err) {
+                console.error('Klaida nuskaitant duomenis:', err);
+                entries = getSampleEntries();
+            }
+
+            document.getElementById('defaultRateInput').value = settings.defaultRate;
+        }
+
+        function saveEntriesToStorage() {
+            localStorage.setItem(STORAGE_KEYS.ENTRIES, JSON.stringify(entries));
+        }
+
+        function saveSettingsToStorage() {
+            localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+        }
+
+        // Calculate duration in minutes handling midnight crossover
+        function calculateMinutes(startStr, endStr) {
+            if (!startStr || !endStr) return 0;
+            const [sh, sm] = startStr.split(':').map(Number);
+            const [eh, em] = endStr.split(':').map(Number);
+            let startMin = sh * 60 + sm;
+            let endMin = eh * 60 + em;
+            if (endMin < startMin) {
+                endMin += 24 * 60; // crossed midnight
+            }
+            return endMin - startMin;
+        }
+
+        function formatHoursDecimal(minutes) {
+            return (minutes / 60).toFixed(2);
+        }
+
+        function formatHoursExact(minutes) {
+            const h = Math.floor(minutes / 60);
+            const m = minutes % 60;
+            return `${h} val. ${m} min`;
+        }
+
+        function calculateEntryTotal(entry) {
+            const minutes = calculateMinutes(entry.start, entry.end);
+            const hours = minutes / 60;
+            const rate = parseFloat(entry.rate) || 0;
+            const bonus = parseFloat(entry.bonus) || 0;
+            return (hours * rate) + bonus;
+        }
+
+        function formatCurrency(val) {
+            return `${(Number(val) || 0).toFixed(2)} €`;
+        }
+
+        function formatDateLT(dateStr) {
+            if (!dateStr) return '';
+            const months = ['sausio', 'vasario', 'kovo', 'balandžio', 'gegužės', 'birželio', 'liepos', 'rugpjūčio', 'rugsėjo', 'spalio', 'lapkričio', 'gruodžio'];
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            const year = parts[0];
+            const month = months[parseInt(parts[1], 10) - 1] || '';
+            const day = parseInt(parts[2], 10);
+            return `${year} m. ${month} ${day} d.`;
+        }
+
+        // Filter entries by period, search, and status
+        function getFilteredEntries() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const statusFilter = document.getElementById('statusFilter').value;
+            const now = new Date();
+
+            const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+            const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+            
+            // Start of this week (Monday)
+            const dayOfWeek = now.getDay() || 7;
+            const startOfWeek = new Date(now);
+            startOfWeek.setHours(0, 0, 0, 0);
+            startOfWeek.setDate(now.getDate() - dayOfWeek + 1);
+
+            return entries
+                .filter(item => {
+                    // Period filter
+                    if (activePeriod !== 'all') {
+                        const d = new Date(item.date + 'T12:00:00');
+                        if (activePeriod === 'thisMonth' && d < startOfThisMonth) return false;
+                        if (activePeriod === 'lastMonth' && (d < startOfLastMonth || d > endOfLastMonth)) return false;
+                        if (activePeriod === 'thisWeek' && d < startOfWeek) return false;
+                    }
+
+                    // Status filter
+                    if (statusFilter === 'paid' && !item.paid) return false;
+                    if (statusFilter === 'unpaid' && item.paid) return false;
+
+                    // Search query
+                    if (query) {
+                        const text = `${item.object || ''} ${item.address || ''} ${item.notes || ''}`.toLowerCase();
+                        if (!text.includes(query)) return false;
+                    }
+                    return true;
+                })
+                .sort((a, b) => {
+                    if (a.date !== b.date) return b.date.localeCompare(a.date);
+                    return b.start.localeCompare(a.start);
+                });
+        }
+
+        // Render dashboard summary and list
+        function render() {
+            const filtered = getFilteredEntries();
+
+            let totalMinutes = 0;
+            let totalMoney = 0;
+            let paidMoney = 0;
+            let unpaidMoney = 0;
+
+            filtered.forEach(item => {
+                const mins = calculateMinutes(item.start, item.end);
+                const total = calculateEntryTotal(item);
+                totalMinutes += mins;
+                totalMoney += total;
+                if (item.paid) paidMoney += total;
+                else unpaidMoney += total;
+            });
+
+            document.getElementById('summaryHours').innerHTML = `${formatHoursDecimal(totalMinutes)} <span class="text-sm font-semibold text-slate-400">val.</span>`;
+            document.getElementById('summaryHoursExact').textContent = formatHoursExact(totalMinutes);
+            document.getElementById('summaryMoney').textContent = formatCurrency(totalMoney);
+            document.getElementById('summaryCount').textContent = `${filtered.length} ${getLithuanianJobWord(filtered.length)}`;
+            document.getElementById('summaryPaid').textContent = formatCurrency(paidMoney);
+            document.getElementById('summaryUnpaid').textContent = formatCurrency(unpaidMoney);
+
+            const listEl = document.getElementById('entriesList');
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div class="bg-white rounded-3xl p-8 text-center border border-slate-200/60">
+                        <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-2xl">
+                            <i class="fa-regular fa-clipboard"></i>
+                        </div>
+                        <p class="text-sm font-bold text-slate-700">Įrašų nerasta</p>
+                        <p class="text-xs text-slate-400 mt-1">Pakeiskite filtrus arba pridėkite naują darbą.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = filtered.map(item => {
+                const mins = calculateMinutes(item.start, item.end);
+                const total = calculateEntryTotal(item);
+                const bonusText = item.bonus && Number(item.bonus) !== 0 
+                    ? `<span class="text-[10px] font-semibold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-md ml-1">${Number(item.bonus) > 0 ? '+' : ''}${Number(item.bonus).toFixed(2)} €</span>` 
+                    : '';
+
+                return `
+                    <article class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/60 transition hover:border-slate-300">
+                        <div class="flex items-start justify-between gap-2 mb-2.5">
+                            <div class="min-w-0">
+                                <h3 class="text-base font-bold text-slate-900 truncate">${escapeHtml(item.object)}</h3>
+                                ${item.address ? `
+                                    <p class="text-xs text-slate-500 flex items-center gap-1 mt-0.5 truncate">
+                                        <i class="fa-solid fa-location-dot text-slate-400 text-[11px]"></i>
+                                        ${escapeHtml(item.address)}
+                                    </p>
+                                ` : ''}
+                            </div>
+                            <button onclick="togglePaid('${item.id}')" title="Pakeisti būseną"
+                                class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full transition active:scale-95 flex items-center gap-1 ${item.paid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                <i class="fa-solid ${item.paid ? 'fa-circle-check' : 'fa-clock'} text-[10px]"></i>
+                                ${item.paid ? 'Apmokėta' : 'Neapmokėta'}
+                            </button>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 bg-slate-50 rounded-2xl px-3.5 py-2.5 mb-2.5">
+                            <div class="flex items-center gap-1.5 font-medium">
+                                <i class="fa-regular fa-calendar text-blue-500"></i>
+                                ${formatDateLT(item.date)}
+                            </div>
+                            <div class="flex items-center gap-1.5 font-medium">
+                                <i class="fa-regular fa-clock text-blue-500"></i>
+                                ${item.start} – ${item.end}
+                            </div>
+                            <div class="flex items-center gap-1.5 font-semibold text-slate-800">
+                                <span>${formatHoursDecimal(mins)} val.</span>
+                                <span class="text-slate-400 font-normal">(${item.rate} €/val.)</span>
+                            </div>
+                        </div>
+
+                        ${item.notes ? `<p class="text-xs text-slate-500 italic mb-3 px-1">„${escapeHtml(item.notes)}“</p>` : ''}
+
+                        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                            <div class="flex items-center">
+                                <span class="text-lg font-extrabold text-emerald-600">${formatCurrency(total)}</span>
+                                ${bonusText}
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="editEntry('${item.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5">
+                                    <i class="fa-regular fa-pen-to-square"></i> Redaguoti
+                                </button>
+                                <button onclick="confirmDeleteEntry('${item.id}')" class="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs transition" aria-label="Ištrinti">
+                                    <i class="fa-regular fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function getLithuanianJobWord(n) {
+            const mod10 = n % 10;
+            const mod100 = n % 100;
+            if (n === 0 || (mod100 >= 11 && mod100 <= 19) || mod10 === 0) return 'darbų įrašų';
+            if (mod10 === 1) return 'darbo įrašas';
+            return 'darbų įrašai';
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"']/g, s => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[s]));
+        }
+
+        // Tab Switching
+        function switchTab(tab) {
+            const jobsView = document.getElementById('viewJobs');
+            const settingsView = document.getElementById('viewSettings');
+            const tabJobs = document.getElementById('tabJobs');
+            const tabSettings = document.getElementById('tabSettings');
+            const title = document.getElementById('pageTitle');
+            const subtitle = document.getElementById('pageSubtitle');
+
+            if (tab === 'jobs') {
+                jobsView.classList.remove('hidden');
+                settingsView.classList.add('hidden');
+                tabJobs.classList.add('text-blue-600');
+                tabJobs.classList.remove('text-slate-400');
+                tabSettings.classList.remove('text-blue-600');
+                tabSettings.classList.add('text-slate-400');
+                title.textContent = 'Darbų Apskaita';
+                subtitle.textContent = 'Patogus laiko ir pajamų valdymas';
+            } else {
+                jobsView.classList.add('hidden');
+                settingsView.classList.remove('hidden');
+                tabSettings.classList.add('text-blue-600');
+                tabSettings.classList.remove('text-slate-400');
+                tabJobs.classList.remove('text-blue-600');
+                tabJobs.classList.add('text-slate-400');
+                title.textContent = 'Nustatymai';
+                subtitle.textContent = 'Įkainiai, eksportas ir duomenys';
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Modal Logic
+        function openModal(entry = null) {
+            const modal = document.getElementById('entryModal');
+            const title = document.getElementById('modalTitle');
+            const form = document.getElementById('entryForm');
+            form.reset();
+
+            if (entry) {
+                title.textContent = 'Redaguoti darbą';
+                document.getElementById('entryId').value = entry.id;
+                document.getElementById('inputObject').value = entry.object || '';
+                document.getElementById('inputAddress').value = entry.address || '';
+                document.getElementById('inputDate').value = entry.date;
+                document.getElementById('inputStart').value = entry.start;
+                document.getElementById('inputEnd').value = entry.end;
+                document.getElementById('inputRate').value = entry.rate;
+                document.getElementById('inputBonus').value = entry.bonus || '';
+                document.getElementById('inputNotes').value = entry.notes || '';
+                document.getElementById('inputPaid').checked = !!entry.paid;
+            } else {
+                title.textContent = 'Pridėti darbą';
+                document.getElementById('entryId').value = '';
+                document.getElementById('inputDate').value = new Date().toISOString().split('T')[0];
+                document.getElementById('inputStart').value = '08:00';
+                document.getElementById('inputEnd').value = '16:30';
+                document.getElementById('inputRate').value = settings.defaultRate;
+                document.getElementById('inputBonus').value = '';
+                document.getElementById('inputPaid').checked = false;
+            }
+
+            updateStatusToggleLabel();
+            recalculatePreview();
+            modal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('entryModal').classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+        }
+
+        function updateStatusToggleLabel() {
+            const checked = document.getElementById('inputPaid').checked;
+            const label = document.getElementById('statusToggleLabel');
+            label.textContent = checked ? 'Apmokėta' : 'Neapmokėta';
+            label.className = checked ? 'text-xs text-emerald-600 font-semibold' : 'text-xs text-amber-600 font-medium';
+        }
+
+        function recalculatePreview() {
+            const start = document.getElementById('inputStart').value;
+            const end = document.getElementById('inputEnd').value;
+            const rate = parseFloat(document.getElementById('inputRate').value) || 0;
+            const bonus = parseFloat(document.getElementById('inputBonus').value) || 0;
+
+            const mins = calculateMinutes(start, end);
+            const total = (mins / 60) * rate + bonus;
+
+            document.getElementById('previewDuration').textContent = `${formatHoursDecimal(mins)} val.`;
+            document.getElementById('previewDurationExact').textContent = formatHoursExact(mins);
+            document.getElementById('previewTotal').textContent = formatCurrency(total);
+        }
+
+        function saveEntry(e) {
+            e.preventDefault();
+            const id = document.getElementById('entryId').value;
+            const newEntry = {
+                id: id || 'job-' + Date.now(),
+                object: document.getElementById('inputObject').value.trim(),
+                address: document.getElementById('inputAddress').value.trim(),
+                date: document.getElementById('inputDate').value,
+                start: document.getElementById('inputStart').value,
+                end: document.getElementById('inputEnd').value,
+                rate: parseFloat(document.getElementById('inputRate').value) || 0,
+                bonus: parseFloat(document.getElementById('inputBonus').value) || 0,
+                notes: document.getElementById('inputNotes').value.trim(),
+                paid: document.getElementById('inputPaid').checked
+            };
+
+            if (id) {
+                const idx = entries.findIndex(item => item.id === id);
+                if (idx !== -1) entries[idx] = newEntry;
+                showToast('Įrašas sėkmingai atnaujintas');
+            } else {
+                entries.unshift(newEntry);
+                showToast('Naujas darbas pridėtas');
+            }
+
+            saveEntriesToStorage();
+            closeModal();
+            render();
+        }
+
+        function editEntry(id) {
+            const entry = entries.find(item => item.id === id);
+            if (entry) openModal(entry);
+        }
+
+        function togglePaid(id) {
+            const entry = entries.find(item => item.id === id);
+            if (entry) {
+                entry.paid = !entry.paid;
+                saveEntriesToStorage();
+                render();
+                showToast(entry.paid ? 'Pažymėta kaip apmokėta' : 'Pažymėta kaip neapmokėta');
+            }
+        }
+
+        // Custom Confirm Modal
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            confirmCallback = onConfirm;
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirmActionBtn').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            closeConfirmModal();
+        });
+
+        function confirmDeleteEntry(id) {
+            openConfirmModal(
+                'Ištrinti įrašą?',
+                'Ar tikrai norite ištrinti šį darbo įrašą? Atšaukti veiksmo nebus galima.',
+                () => {
+                    entries = entries.filter(item => item.id !== id);
+                    saveEntriesToStorage();
+                    render();
+                    showToast('Įrašas ištrintas');
+                }
+            );
+        }
+
+        function openClearConfirm() {
+            openConfirmModal(
+                'Ištrinti visus duomenis?',
+                'Bus visam laikui pašalinti visi jūsų sukurti darbų įrašai šiame įrenginyje.',
+                () => {
+                    entries = [];
+                    saveEntriesToStorage();
+                    render();
+                    showToast('Visi įrašai ištrinti');
+                }
+            );
+        }
+
+        // Settings
+        function saveDefaultRate() {
+            const val = parseFloat(document.getElementById('defaultRateInput').value);
+            if (isNaN(val) || val < 0) {
+                showToast('Įveskite teisingą įkainį', true);
+                return;
+            }
+            settings.defaultRate = val;
+            saveSettingsToStorage();
+            showToast(`Numatytasis įkainis išsaugotas: ${val} €/val.`);
+        }
+
+        // Export to CSV with UTF-8 BOM
+        function exportToCSV() {
+            if (entries.length === 0) {
+                showToast('Nėra duomenų eksportui', true);
+                return;
+            }
+
+            const headers = ['Data', 'Objektas', 'Adresas', 'Pradžia', 'Pabaiga', 'Trukmė (val.)', 'Įkainis (€/val.)', 'Priedas (€)', 'Suma (€)', 'Būsena', 'Pastabos'];
+            const rows = entries.map(item => {
+                const mins = calculateMinutes(item.start, item.end);
+                const total = calculateEntryTotal(item);
+                return [
+                    item.date,
+                    `"${(item.object || '').replace(/"/g, '""')}"`,
+                    `"${(item.address || '').replace(/"/g, '""')}"`,
+                    item.start,
+                    item.end,
+                    formatHoursDecimal(mins).replace('.', ','),
+                    String(item.rate).replace('.', ','),
+                    String(item.bonus || 0).replace('.', ','),
+                    total.toFixed(2).replace('.', ','),
+                    item.paid ? 'Apmokėta' : 'Neapmokėta',
+                    `"${(item.notes || '').replace(/"/g, '""')}"`
+                ].join(';');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `darbu_apskaita_${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('CSV failas atsisiųstas');
+        }
+
+        // Copy clean text summary using document.execCommand('copy')
+        function copyTextSummary() {
+            const filtered = getFilteredEntries();
+            if (filtered.length === 0) {
+                showToast('Nėra įrašų kopijavimui', true);
+                return;
+            }
+
+            let totalMins = 0;
+            let totalMoney = 0;
+            let lines = ['DARBŲ SUVESTINĖ', '----------------'];
+
+            filtered.forEach(item => {
+                const mins = calculateMinutes(item.start, item.end);
+                const sum = calculateEntryTotal(item);
+                totalMins += mins;
+                totalMoney += sum;
+                lines.push(`${item.date} | ${item.object}${item.address ? ' (' + item.address + ')' : ''}`);
+                lines.push(`Laikas: ${item.start}-${item.end} (${formatHoursDecimal(mins)} val. × ${item.rate} €) = ${sum.toFixed(2)} € [${item.paid ? 'Apmokėta' : 'Neapmokėta'}]`);
+                lines.push('');
+            });
+
+            lines.push('----------------');
+            lines.push(`IŠ VISO: ${formatHoursDecimal(totalMins)} val. | ${totalMoney.toFixed(2)} €`);
+
+            const textarea = document.createElement('textarea');
+            textarea.value = lines.join('\n');
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Suvestinė nukopijuota');
+            } catch (e) {
+                showToast('Nepavyko nukopijuoti', true);
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // Toast Helper
+        let toastTimeout;
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            document.getElementById('toastMessage').textContent = msg;
+            icon.className = isError ? 'fa-solid fa-circle-exclamation text-red-400' : 'fa-solid fa-circle-check text-emerald-400';
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2600);
+        }
+
+        // Event Listeners
+        document.querySelectorAll('.period-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activePeriod = btn.dataset.period;
+                document.querySelectorAll('.period-btn').forEach(b => {
+                    b.className = 'period-btn whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold transition bg-white text-slate-600 border border-slate-200/80';
+                });
+                btn.className = 'period-btn whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold transition bg-slate-900 text-white shadow-sm';
+                render();
+            });
+        });
+
+        document.getElementById('searchInput').addEventListener('input', render);
+        document.getElementById('statusFilter').addEventListener('change', render);
+
+        // Init
+        window.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            render();
+        });
+    </script>
+</body>
+</html>
